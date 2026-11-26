@@ -372,7 +372,7 @@ export const useStore = create((set, get) => {
           // Data
           routines: Array.isArray(routines) ? routines : [],
           workouts: Array.isArray(workouts) ? workouts : [],
-          bodyweight: Array.isArray(bodyweight) ? bodyweight : [],
+          bodyweight: Array.isArray(bodyweight) ? bodyweight.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)) : [],
           week: schedule.week || {},
           dayPlan: schedule.dayOverrides || {},
           exWeights: exWeights || {},
