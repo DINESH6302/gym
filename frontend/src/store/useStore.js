@@ -113,10 +113,28 @@ export const useStore = create((set, get) => {
           AC.updateWeekSchedule(S.week).catch(e => console.warn('week sync failed:', e))
         }
 
-        // Bodyweight
-        if (S.bodyweight.length > before.bodyweight.length) {
-          const newEntry = S.bodyweight[S.bodyweight.length - 1]
-          AC.addBodyweight(newEntry).catch(e => console.warn('bodyweight sync failed:', e))
+        // Bodyweight — detect added, updated, or deleted entries
+        if (JSON.stringify(S.bodyweight) !== JSON.stringify(before.bodyweight)) {
+          const match = (a, b) => a.id ? a.id === b.id : (a.d === b.d && a.w === b.w)
+          // Deleted entries (in before but not in S)
+          for (const b of before.bodyweight) {
+            if (!S.bodyweight.find(x => match(b, x))) {
+              if (b.id) AC.deleteBodyweight(b.id).catch(e => console.warn('bodyweight delete failed:', e))
+            }
+          }
+          // New entries (in S but not in before)
+          for (const b of S.bodyweight) {
+            if (!before.bodyweight.find(x => match(b, x))) {
+              AC.addBodyweight(b).then(saved => {
+                // Patch the local entry with the server-assigned id so future deletes work
+                if (saved?.id) {
+                  const S2 = clone(get().S)
+                  const target = S2.bodyweight.find(x => x.d === b.d && x.w === b.w && !x.id)
+                  if (target) { target.id = saved.id; set({ S: S2 }) }
+                }
+              }).catch(e => console.warn('bodyweight add failed:', e))
+            }
+          }
         }
 
         // Exercise weights
