@@ -1,5 +1,6 @@
 /Users/d0s15zh/repos/openGym/backend/src/main/java/com/opengym/OpenGymApplication.java
 /Users/d0s15zh/repos/openGym/backend/src/main/java/com/opengym/config/CorsConfig.java
+/Users/d0s15zh/repos/openGym/backend/src/main/java/com/opengym/config/SchemaUpgrades.java
 /Users/d0s15zh/repos/openGym/backend/src/main/java/com/opengym/controller/ActivityController.java
 /Users/d0s15zh/repos/openGym/backend/src/main/java/com/opengym/controller/AuthController.java
 /Users/d0s15zh/repos/openGym/backend/src/main/java/com/opengym/controller/BodyweightController.java

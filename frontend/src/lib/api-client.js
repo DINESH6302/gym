@@ -42,6 +42,7 @@ export const addFavourite = (exerciseId) => api('/api/favourites/' + exerciseId,
 export const removeFavourite = (exerciseId) => api('/api/favourites/' + exerciseId, { method: 'DELETE' })
 export const getBarWeights = () => api('/api/bar-weights')
 export const setBarWeight = (exerciseId, weight) => api('/api/bar-weights/' + exerciseId, { method: 'PUT', body: JSON.stringify({ weight }) })
+export const deleteBarWeight = (exerciseId) => api('/api/bar-weights/' + exerciseId, { method: 'DELETE' })
 
 // ─── Equipment Profiles ─────────────────────────────────────────────────────
 export const getEquipmentProfiles = () => api('/api/equipment-profiles')

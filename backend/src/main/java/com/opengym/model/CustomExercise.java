@@ -25,6 +25,9 @@ public class CustomExercise {
     private String target;
 
     private String description;
+    /** The frontend's full exercise object (muscles etc.) as JSON, so nothing is lost. */
+    @Column(name = "data_json")
+    private String dataJson;
 
     @Column(name = "created_at", nullable = false)
     private String createdAt;
@@ -52,6 +55,8 @@ public class CustomExercise {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
+    public String getDataJson() { return dataJson; }
+    public void setDataJson(String dataJson) { this.dataJson = dataJson; }
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
 }

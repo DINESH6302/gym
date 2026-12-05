@@ -19,6 +19,20 @@ const mocks = {
   updateWeekSchedule: vi.fn(() => Promise.resolve({})),
   addBodyweight: vi.fn(() => Promise.resolve({})),
   setExerciseWeight: vi.fn(() => Promise.resolve({})),
+  saveWorkout: vi.fn(() => Promise.resolve({})),
+  deleteWorkout: vi.fn(() => Promise.resolve({})),
+  createCustomExercise: vi.fn(() => Promise.resolve({})),
+  updateCustomExercise: vi.fn(() => Promise.resolve({})),
+  deleteCustomExercise: vi.fn(() => Promise.resolve({})),
+  addFavourite: vi.fn(() => Promise.resolve({})),
+  removeFavourite: vi.fn(() => Promise.resolve({})),
+  setExerciseNote: vi.fn(() => Promise.resolve({})),
+  setBarWeight: vi.fn(() => Promise.resolve({})),
+  deleteBarWeight: vi.fn(() => Promise.resolve({})),
+  createEquipmentProfile: vi.fn(() => Promise.resolve({})),
+  updateEquipmentProfile: vi.fn(() => Promise.resolve({})),
+  deleteEquipmentProfile: vi.fn(() => Promise.resolve({})),
+  updateDayOverride: vi.fn(() => Promise.resolve({})),
 }
 
 vi.mock('../lib/api-client.js', () => ({
@@ -29,6 +43,20 @@ vi.mock('../lib/api-client.js', () => ({
   updateWeekSchedule: (...a) => mocks.updateWeekSchedule(...a),
   addBodyweight: (...a) => mocks.addBodyweight(...a),
   setExerciseWeight: (...a) => mocks.setExerciseWeight(...a),
+  saveWorkout: (...a) => mocks.saveWorkout(...a),
+  deleteWorkout: (...a) => mocks.deleteWorkout(...a),
+  createCustomExercise: (...a) => mocks.createCustomExercise(...a),
+  updateCustomExercise: (...a) => mocks.updateCustomExercise(...a),
+  deleteCustomExercise: (...a) => mocks.deleteCustomExercise(...a),
+  addFavourite: (...a) => mocks.addFavourite(...a),
+  removeFavourite: (...a) => mocks.removeFavourite(...a),
+  setExerciseNote: (...a) => mocks.setExerciseNote(...a),
+  setBarWeight: (...a) => mocks.setBarWeight(...a),
+  deleteBarWeight: (...a) => mocks.deleteBarWeight(...a),
+  createEquipmentProfile: (...a) => mocks.createEquipmentProfile(...a),
+  updateEquipmentProfile: (...a) => mocks.updateEquipmentProfile(...a),
+  deleteEquipmentProfile: (...a) => mocks.deleteEquipmentProfile(...a),
+  updateDayOverride: (...a) => mocks.updateDayOverride(...a),
 }))
 
 beforeEach(() => {
@@ -204,5 +232,98 @@ describe('Store Auto-Sync: API failure resilience', () => {
 
     // Routine still exists locally
     expect(useStore.getState().S.routines).toHaveLength(1)
+  })
+})
+
+const tick = () => new Promise(r => setTimeout(r, 10))
+
+describe('Store Auto-Sync: Workouts', () => {
+  const w = { id: 'w1', d: '2026-12-01', start: 1, end: 2, entries: [{ id: 'bench', sets: [{ w: 50, r: 10, done: true }] }] }
+
+  it('saves a newly finished workout', async () => {
+    useStore.getState().update(s => { s.workouts.push(clone(w)) })
+    await tick()
+    expect(mocks.saveWorkout).toHaveBeenCalledWith(expect.objectContaining({ id: 'w1' }))
+  })
+
+  it('saves an edited session note', async () => {
+    useStore.setState({ S: { ...clone(DEF), workouts: [clone(w)] } })
+    useStore.getState().update(s => { s.workouts[0].note = 'felt strong' })
+    await tick()
+    expect(mocks.saveWorkout).toHaveBeenCalledWith(expect.objectContaining({ id: 'w1', note: 'felt strong' }))
+  })
+
+  it('deletes a removed workout on the server', async () => {
+    useStore.setState({ S: { ...clone(DEF), workouts: [clone(w)] } })
+    useStore.getState().update(s => { s.workouts = [] })
+    await tick()
+    expect(mocks.deleteWorkout).toHaveBeenCalledWith('w1')
+    expect(mocks.saveWorkout).not.toHaveBeenCalled()
+  })
+})
+
+describe('Store Auto-Sync: Custom exercises', () => {
+  const ex = { id: 'c1', n: 'My Row', bp: 'back', eq: 'cable', tg: 'lats', primaries: ['lats'], custom: true }
+
+  it('creates a custom exercise with its full data', async () => {
+    useStore.getState().update(s => { s.customEx.push(clone(ex)) })
+    await tick()
+    const sent = mocks.createCustomExercise.mock.calls[0][0]
+    expect(sent).toMatchObject({ id: 'c1', name: 'My Row', bodyPart: 'back', equipment: 'cable', target: 'lats' })
+    expect(JSON.parse(sent.data)).toMatchObject({ primaries: ['lats'] })
+  })
+
+  it('updates and deletes custom exercises', async () => {
+    useStore.setState({ S: { ...clone(DEF), customEx: [clone(ex)] } })
+    useStore.getState().update(s => { s.customEx[0].n = 'Renamed' })
+    await tick()
+    expect(mocks.updateCustomExercise).toHaveBeenCalledWith('c1', expect.objectContaining({ name: 'Renamed' }))
+    useStore.getState().update(s => { s.customEx = [] })
+    await tick()
+    expect(mocks.deleteCustomExercise).toHaveBeenCalledWith('c1')
+  })
+})
+
+describe('Store Auto-Sync: Favourites, notes, bar weights, equipment, day plan', () => {
+  it('adds and removes favourites', async () => {
+    useStore.getState().update(s => { s.favEx = ['a'] })
+    await tick()
+    expect(mocks.addFavourite).toHaveBeenCalledWith('a')
+    useStore.getState().update(s => { s.favEx = [] })
+    await tick()
+    expect(mocks.removeFavourite).toHaveBeenCalledWith('a')
+  })
+
+  it('sets and clears exercise notes', async () => {
+    useStore.getState().update(s => { s.exNotes.bench = 'elbows in' })
+    await tick()
+    expect(mocks.setExerciseNote).toHaveBeenCalledWith('bench', 'elbows in')
+    useStore.getState().update(s => { delete s.exNotes.bench })
+    await tick()
+    expect(mocks.setExerciseNote).toHaveBeenLastCalledWith('bench', '')
+  })
+
+  it('sets and removes bar weights, keeping 0 as a value', async () => {
+    useStore.getState().update(s => { s.barWeights.curl = 0 })
+    await tick()
+    expect(mocks.setBarWeight).toHaveBeenCalledWith('curl', 0)
+    useStore.getState().update(s => { delete s.barWeights.curl })
+    await tick()
+    expect(mocks.deleteBarWeight).toHaveBeenCalledWith('curl')
+  })
+
+  it('sends equipment profiles with items', async () => {
+    useStore.getState().update(s => { s.equipProfiles.push({ id: 'p1', name: 'Home', equipment: ['dumbbell'] }) })
+    await tick()
+    expect(mocks.createEquipmentProfile).toHaveBeenCalledWith({ id: 'p1', name: 'Home', items: ['dumbbell'] })
+  })
+
+  it('sets and clears a day plan override', async () => {
+    useStore.getState().update(s => { s.dayPlan['2026-12-07'] = 'rest' })
+    await tick()
+    expect(mocks.updateDayOverride).toHaveBeenCalledWith('2026-12-07', { routineId: 'rest' })
+    useStore.getState().update(s => { delete s.dayPlan['2026-12-07'] })
+    await tick()
+    expect(mocks.updateDayOverride).toHaveBeenLastCalledWith('2026-12-07', { routineId: null })
   })
 })

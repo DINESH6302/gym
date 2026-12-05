@@ -2,7 +2,9 @@ import { create } from 'zustand'
 import { api } from '../lib/api.js'
 import { localTZ } from '../lib/format.js'
 import { registerCustom } from '../lib/exercises.js'
+import { workoutVolume } from '../lib/history.js'
 import * as AC from '../lib/api-client.js'
+import { pushChanges, customExFromServer, customExToServer, equipFromServer, equipToServer } from '../lib/server-sync.js'
 import { WC_DEFAULT } from '../lib/workout-controls.js'
 
 // Default state shape — used as fallback for missing fields.
@@ -44,6 +46,21 @@ function restoreActive() {
     }
     return session
   } catch { return null }
+}
+
+// The backend stores on/off settings as SQLite integers (0/1). Turn them back into booleans:
+// a raw 0 rendered through `{flag && <…>}` shows up on screen as a literal "0".
+const flag = (v, def) => (v === null || v === undefined ? def : !!v)
+
+// The backend does not store a workout's volume, so workouts loaded from the API arrive
+// without `vol` and every "· x kg" summary would render NaN. Derive it from the sets.
+function withVolume(w) {
+  if (!w || Number.isFinite(w.vol)) return w
+  let vol = 0
+  try {
+    vol = workoutVolume({ entries: (w.entries || []).filter(e => Array.isArray(e?.sets)) })
+  } catch { vol = 0 }
+  return { ...w, vol: Number.isFinite(vol) ? vol : 0 }
 }
 
 export const useStore = create((set, get) => {
@@ -145,6 +162,9 @@ export const useStore = create((set, get) => {
             }
           }
         }
+
+        // Workouts, custom exercises, favourites, notes, bar weights, equipment, day plans
+        pushChanges(before, S, AC)
       }
     },
 
@@ -283,13 +303,13 @@ export const useStore = create((set, get) => {
       const S = clone(get().S)
       S.equipProfiles.push(profile)
       set({ S })
-      try { await AC.createEquipmentProfile(profile) } catch (e) { console.warn('equip create failed:', e) }
+      try { await AC.createEquipmentProfile(equipToServer(profile)) } catch (e) { console.warn('equip create failed:', e) }
     },
     async updateEquipProfile(id, data) {
       const S = clone(get().S)
       const idx = S.equipProfiles.findIndex(p => p.id === id)
       if (idx >= 0) { Object.assign(S.equipProfiles[idx], data); set({ S }) }
-      try { await AC.updateEquipmentProfile(id, data) } catch (e) { console.warn('equip update failed:', e) }
+      try { const p = S.equipProfiles.find(x => x.id === id); await AC.updateEquipmentProfile(id, equipToServer(p || { id, ...data })) } catch (e) { console.warn('equip update failed:', e) }
     },
     async removeEquipProfile(id) {
       const S = clone(get().S)
@@ -305,13 +325,13 @@ export const useStore = create((set, get) => {
       S.customEx.push(ex)
       registerCustom(S.customEx)
       set({ S })
-      try { await AC.createCustomExercise(ex) } catch (e) { console.warn('custom ex create failed:', e) }
+      try { await AC.createCustomExercise(customExToServer(ex)) } catch (e) { console.warn('custom ex create failed:', e) }
     },
     async updateCustomExercise(id, data) {
       const S = clone(get().S)
       const idx = S.customEx.findIndex(e => e.id === id)
       if (idx >= 0) { Object.assign(S.customEx[idx], data); registerCustom(S.customEx); set({ S }) }
-      try { await AC.updateCustomExercise(id, data) } catch (e) { console.warn('custom ex update failed:', e) }
+      try { await AC.updateCustomExercise(id, customExToServer(S.customEx[idx] || { id, ...data })) } catch (e) { console.warn('custom ex update failed:', e) }
     },
     async removeCustomExercise(id) {
       const S = clone(get().S)
@@ -361,9 +381,9 @@ export const useStore = create((set, get) => {
           ...clone(DEF),
           // Settings
           unit: settings.unit || DEF.unit,
-          sound: settings.sound ?? DEF.sound,
-          soundOnSilent: settings.soundOnSilent ?? DEF.soundOnSilent,
-          keepAwake: settings.keepAwake ?? DEF.keepAwake,
+          sound: flag(settings.sound, DEF.sound),
+          soundOnSilent: flag(settings.soundOnSilent, DEF.soundOnSilent),
+          keepAwake: flag(settings.keepAwake, DEF.keepAwake),
           lang: settings.lang || DEF.lang,
           theme: settings.theme || DEF.theme,
           accent: settings.accent || DEF.accent,
@@ -377,10 +397,10 @@ export const useStore = create((set, get) => {
           equipFilterOn: !!settings.equipFilterOn,
           activeEquipId: settings.activeEquipId || null,
           wc: {
-            steppers: settings.wcSteppers ?? WC_DEFAULT.steppers,
-            setShortcuts: settings.wcSetShortcuts ?? WC_DEFAULT.setShortcuts,
-            pairButtons: settings.wcPairButtons ?? WC_DEFAULT.pairButtons,
-            exerciseButtons: settings.wcExerciseButtons ?? WC_DEFAULT.exerciseButtons,
+            steppers: flag(settings.wcSteppers, WC_DEFAULT.steppers),
+            setShortcuts: flag(settings.wcSetShortcuts, WC_DEFAULT.setShortcuts),
+            pairButtons: flag(settings.wcPairButtons, WC_DEFAULT.pairButtons),
+            exerciseButtons: flag(settings.wcExerciseButtons, WC_DEFAULT.exerciseButtons),
           },
           reminder: {
             on: !!settings.reminderOn,
@@ -389,7 +409,7 @@ export const useStore = create((set, get) => {
           },
           // Data
           routines: Array.isArray(routines) ? routines : [],
-          workouts: Array.isArray(workouts) ? workouts : [],
+          workouts: Array.isArray(workouts) ? workouts.map(withVolume) : [],
           bodyweight: Array.isArray(bodyweight) ? bodyweight.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)) : [],
           week: schedule.week || {},
           dayPlan: schedule.dayOverrides || {},
@@ -397,8 +417,8 @@ export const useStore = create((set, get) => {
           exNotes: exNotes || {},
           favEx: Array.isArray(favs) ? favs : [],
           barWeights: barWeights || {},
-          equipProfiles: Array.isArray(equipProfiles) ? equipProfiles : [],
-          customEx: Array.isArray(customEx) ? customEx : [],
+          equipProfiles: Array.isArray(equipProfiles) ? equipProfiles.map(equipFromServer) : [],
+          customEx: Array.isArray(customEx) ? customEx.map(customExFromServer) : [],
           active: restoreActive(),
         }
 

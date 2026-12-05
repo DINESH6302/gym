@@ -2206,8 +2206,7 @@ function doFinishWorkout() {
     }
     s.active = null
   })
-  // Persist the completed workout to the backend
-  import('./lib/api-client.js').then(AC => AC.saveWorkout(w).catch(e => console.warn('workout save failed:', e)))
+  // The completed workout reaches the backend through update()'s sync (lib/server-sync.js).
   // Update exercise weights on the backend
   if (!past) {
     import('./lib/api-client.js').then(AC => {

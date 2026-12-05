@@ -100,6 +100,7 @@ CREATE TABLE IF NOT EXISTS custom_exercises (
     equipment       TEXT,
     target          TEXT,
     description     TEXT,
+    data_json       TEXT,
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (user_id, id)
 );

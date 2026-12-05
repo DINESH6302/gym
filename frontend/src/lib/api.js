@@ -4,7 +4,7 @@ export const IS_ANDROID = /Android/.test(navigator.userAgent)
 
 const TOKEN_KEY = 'gym_token'
 
-let remoteBase = ''
+let remoteBase = import.meta.env.VITE_API_BASE || ''
 let remoteToken = null
 export function setRemoteAuth(base, token) { remoteBase = base || ''; remoteToken = token || null }
 
@@ -25,7 +25,13 @@ export async function api(path, opts) {
   const token = remoteToken || getStoredToken()
   if (token) headers.Authorization = 'Bearer ' + token
   const url = remoteBase ? remoteBase + path : appBase().replace(/\/$/, '') + path
-  const r = await fetch(url, Object.assign({}, opts, { headers }))
+  let r
+  try {
+    r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(15000) }, opts, { headers }))
+  } catch (err) {
+    const e = new Error(err && err.name === 'TimeoutError' ? 'Server not responding (' + url + ')' : 'Cannot reach server (' + url + ')')
+    e.status = 0; throw e
+  }
   const data = await r.json().catch(() => ({}))
   if (!r.ok) { const e = new Error(data.error || ('HTTP ' + r.status)); e.status = r.status; e.data = data; throw e }
   return data

@@ -1,9 +1,23 @@
 {
-  "appId": "ch.duartesantos.opengym",
-  "appName": "openGym",
+  "appId": "com.opengym.app",
+  "appName": "DFit",
   "webDir": "dist",
-  "backgroundColor": "#0c0e12",
+  "backgroundColor": "#000000",
+  "ios": {
+    "contentInset": "always",
+    "allowsLinkPreview": false
+  },
   "android": {
     "allowMixedContent": false
+  },
+  "server": {
+    "allowNavigation": [
+      "*"
+    ]
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
   }
 }

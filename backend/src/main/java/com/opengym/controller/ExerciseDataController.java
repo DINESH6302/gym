@@ -60,7 +60,8 @@ public class ExerciseDataController {
         if (!body.containsKey("note")) {
             return ResponseEntity.badRequest().body(Map.of("error", "note is required"));
         }
-        return ResponseEntity.ok(exerciseDataService.setNote(user.getId(), exerciseId, body));
+        Object saved = exerciseDataService.setNote(user.getId(), exerciseId, body);
+        return ResponseEntity.ok(saved != null ? saved : Map.of("deleted", true));
     }
 
     // ---- Favourites ----
@@ -109,5 +110,13 @@ public class ExerciseDataController {
             return ResponseEntity.badRequest().body(Map.of("error", "weight is required"));
         }
         return ResponseEntity.ok(exerciseDataService.setBarWeight(user.getId(), exerciseId, body));
+    }
+
+    @DeleteMapping("/bar-weights/{exerciseId}")
+    public ResponseEntity<?> deleteBarWeight(HttpServletRequest request, @PathVariable String exerciseId) {
+        User user = TokenAuthFilter.getUser(request);
+        if (user == null) return ResponseEntity.status(401).body(Map.of("error", "not signed in"));
+        exerciseDataService.deleteBarWeight(user.getId(), exerciseId);
+        return ResponseEntity.ok(Map.of("deleted", true));
     }
 }

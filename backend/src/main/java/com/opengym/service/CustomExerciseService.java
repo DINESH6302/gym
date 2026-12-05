@@ -32,6 +32,7 @@ public class CustomExerciseService {
         ce.setEquipment((String) body.get("equipment"));
         ce.setTarget((String) body.get("target"));
         ce.setDescription((String) body.get("description"));
+        if (body.get("data") instanceof String data) ce.setDataJson(data);
         ce.setCreatedAt(Instant.now().toString());
         return repo.save(ce);
     }
@@ -47,6 +48,7 @@ public class CustomExerciseService {
         if (body.containsKey("equipment"))   ce.setEquipment((String) body.get("equipment"));
         if (body.containsKey("target"))      ce.setTarget((String) body.get("target"));
         if (body.containsKey("description")) ce.setDescription((String) body.get("description"));
+        if (body.get("data") instanceof String data) ce.setDataJson(data);
         return repo.save(ce);
     }
 

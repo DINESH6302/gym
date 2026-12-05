@@ -71,6 +71,12 @@ public class ExerciseDataService {
 
     @Transactional
     public ExerciseNote setNote(String userId, String exerciseId, Map<String, Object> body) {
+        Object raw = body.get("note");
+        if (raw == null || raw.toString().isBlank()) {
+            // An empty note means "no note": remove it instead of storing an empty row.
+            noteRepo.findByUserIdAndExerciseId(userId, exerciseId).ifPresent(noteRepo::delete);
+            return null;
+        }
         ExerciseNote en = noteRepo.findByUserIdAndExerciseId(userId, exerciseId)
                 .orElse(new ExerciseNote());
         en.setUserId(userId);
@@ -130,5 +136,13 @@ public class ExerciseDataService {
         bw.setExerciseId(exerciseId);
         bw.setWeight(((Number) body.get("weight")).doubleValue());
         return barRepo.save(bw);
+    }
+
+    /** Remove a per-exercise bar weight, so the exercise falls back to the default. */
+    @Transactional
+    public boolean deleteBarWeight(String userId, String exerciseId) {
+        Optional<BarWeight> bw = barRepo.findByUserIdAndExerciseId(userId, exerciseId);
+        bw.ifPresent(barRepo::delete);
+        return bw.isPresent();
     }
 }

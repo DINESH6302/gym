@@ -78,6 +78,7 @@ com/opengym/repository/FavouriteExerciseRepository.class
 com/opengym/repository/WeekScheduleRepository.class
 com/opengym/model/FavouriteExercise.class
 com/opengym/service/UserService.class
+com/opengym/config/SchemaUpgrades.class
 com/opengym/controller/WorkoutController.class
 com/opengym/model/RoutineExercise.class
 com/opengym/model/UserEntityId.class
